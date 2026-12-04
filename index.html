@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Love Maria - Ultra Heart Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #240414 0%, #0a0106 55%, #020002 100%);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Poppins', sans-serif;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .ambient-glow {
+            position: absolute;
+            width: 380px;
+            height: 380px;
+            background: radial-gradient(circle, rgba(255, 0, 85, 0.32) 0%, rgba(255, 180, 50, 0.08) 45%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+            animation: glowPulse 1.5s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes glowPulse {
+            0%, 100% {
+                transform: scale(0.95);
+                opacity: 0.75;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .text-container {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            pointer-events: none;
+            animation: pulseText 1.5s infinite ease-in-out;
+        }
+
+        h1 {
+            font-family: 'Great Vibes', cursive;
+            font-size: 5rem;
+            background: linear-gradient(to bottom, #ffffff 30%, #ffd1dc 70%, #ffd700 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 12px rgba(255, 0, 85, 0.9)) drop-shadow(0 0 30px rgba(255, 0, 85, 0.6));
+            letter-spacing: 3px;
+        }
+
+        @keyframes pulseText {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.07);
+            }
+        }
+
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 3.3rem;
+            }
+            .ambient-glow {
+                width: 240px;
+                height: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-glow"></div>
+    <canvas id="heartCanvas"></canvas>
+
+    <div class="text-container">
+        <h1>Love Maria</h1>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // معادلة القلب الرياضية
+        function heartPosition(t) {
+            return {
+                x: 16 * Math.pow(Math.sin(t), 3),
+                y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+            };
+        }
+
+        // --- 1. نجوم الخلفية ---
+        const stars = [];
+        for (let i = 0; i < 110; i++) {
+            stars.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                size: Math.random() * 1.6 + 0.3,
+                speedY: Math.random() * 0.25 + 0.08,
+                alpha: Math.random(),
+                alphaChange: (Math.random() * 0.02) + 0.005
+            });
+        }
+
+        // --- 2. موجات النبض (Heart Shockwaves) ---
+        const waves = [];
+        class PulseWave {
+            constructor() {
+                this.scale = 1;
+                this.alpha = 0.6;
+            }
+            update() {
+                this.scale += 0.015;
+                this.alpha -= 0.012;
+            }
+            draw() {
+                if (this.alpha <= 0) return;
+                const baseScale = (Math.min(width, height) / 38) * this.scale;
+                ctx.beginPath();
+                for (let t = 0; t < Math.PI * 2; t += 0.05) {
+                    const pos = heartPosition(t);
+                    const x = width / 2 + pos.x * baseScale;
+                    const y = height / 2 + pos.y * baseScale;
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = `rgba(255, 40, 100, ${this.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        // --- 3. جسيمات القلب الفخمة (Particles) ---
+        const particles = [];
+        const particleCount = 650; // كثافة أعلى للقلب
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.t = Math.random() * Math.PI * 2;
+                const pos = heartPosition(this.t);
+                const scale = Math.min(width, height) / 38;
+                
+                // توزيع ذكي: كثافة في الحواف + نقاط داخل القلب
+                const isInner = Math.random() < 0.25;
+                const factor = isInner ? (0.4 + Math.random() * 0.6) : 1;
+                const spread = (Math.random() - 0.5) * (isInner ? 25 : 12);
+
+                this.baseX = pos.x * scale * factor + spread;
+                this.baseY = pos.y * scale * factor + spread;
+                
+                this.size = Math.random() * 2.4 + 0.8;
+                this.speed = Math.random() * 0.03 + 0.01;
+                this.angle = Math.random() * Math.PI * 2;
+                
+                // ألوان ملكية: وردي نيون + أحمر + لمسات ذهبية
+                const colors = ['#ff0055', '#ff2a70', '#ff6699', '#ff0033', '#ffd700', '#ffffff'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            update(beat) {
+                this.angle += this.speed;
+                const offsetX = Math.cos(this.angle) * 3.5;
+                const offsetY = Math.sin(this.angle) * 3.5;
+
+                this.x = width / 2 + (this.baseX * beat) + offsetX;
+                this.y = height / 2 + (this.baseY * beat) + offsetY;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        for (let i = 0; i < particleCount; i++) {
+            particles.push(new Particle());
+        }
+
+        // --- 4. قلوب صغيرة تتطاير عند الضغط (Click Burst) ---
+        const clickHearts = [];
+        window.addEventListener('click', (e) => {
+            for (let i = 0; i < 12; i++) {
+                clickHearts.push({
+                    x: e.clientX,
+                    y: e.clientY,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 1) * 6 - 1,
+                    size: Math.random() * 12 + 8,
+                    alpha: 1,
+                    color: Math.random() > 0.3 ? '#ff0055' : '#ffd700'
+                });
+            }
+        });
+
+        function drawMiniHeart(x, y, size, color, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = color;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-size / 2, -size / 2, -size, size / 3, 0, size);
+            ctx.bezierCurveTo(size, size / 3, size / 2, -size / 2, 0, 0);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // رسم إطار نيون ناعم للقلب
+        function drawHeartOutline(beat) {
+            const scale = (Math.min(width, height) / 38) * beat;
+            ctx.beginPath();
+            for (let t = 0; t < Math.PI * 2; t += 0.03) {
+                const pos = heartPosition(t);
+                const x = width / 2 + pos.x * scale;
+                const y = height / 2 + pos.y * scale;
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = 'rgba(255, 50, 110, 0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#ff0055';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        let time = 0;
+        let lastBeatPeak = false;
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 1. النجوم
+            stars.forEach(s => {
+                s.y -= s.speedY;
+                if (s.y < 0) { s.y = height; s.x = Math.random() * width; }
+                s.alpha += s.alphaChange;
+                if (s.alpha >= 1 || s.alpha <= 0.1) s.alphaChange = -s.alphaChange;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 220, 235, ${s.alpha})`;
+                ctx.fill();
+            });
+
+            time += 0.05;
+            const pulseRaw = Math.pow(Math.sin(time), 4);
+            const beat = 1 + pulseRaw * 0.12;
+
+            // إطلاق موجة نبض عند ذروة النبضة
+            if (pulseRaw > 0.95 && !lastBeatPeak) {
+                waves.push(new PulseWave());
+                lastBeatPeak = true;
+            } else if (pulseRaw < 0.5) {
+                lastBeatPeak = false;
+            }
+
+            // 2. موجات النبض
+            for (let i = waves.length - 1; i >= 0; i--) {
+                waves[i].update();
+                waves[i].draw();
+                if (waves[i].alpha <= 0) waves.splice(i, 1);
+            }
+
+            // 3. إطار القلب النيون
+            drawHeartOutline(beat);
+
+            // 4. جسيمات القلب
+            particles.forEach(p => {
+                p.update(beat);
+                p.draw();
+            });
+
+            // 5. قلوب الضغط (Click)
+            for (let i = clickHearts.length - 1; i >= 0; i--) {
+                const h = clickHearts[i];
+                h.x += h.vx;
+                h.y += h.vy;
+                h.alpha -= 0.02;
+                drawMiniHeart(h.x, h.y, h.size, h.color, h.alpha);
+                if (h.alpha <= 0) clickHearts.splice(i, 1);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
